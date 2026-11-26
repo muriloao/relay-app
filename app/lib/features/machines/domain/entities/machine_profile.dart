@@ -12,4 +12,12 @@ class MachineProfile {
   final String host;
   final int port;
   final String mac;
+
+  MachineProfile copyWith({String? name, String? host}) => MachineProfile(
+    id: id,
+    name: name ?? this.name,
+    host: host ?? this.host,
+    port: port,
+    mac: mac,
+  );
 }

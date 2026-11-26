@@ -14,6 +14,7 @@ import '../../domain/entities/machine_profile.dart';
 import '../../domain/usecases/load_machine_profiles.dart';
 import '../../domain/usecases/read_machine_token.dart';
 import '../../domain/usecases/save_machine_pairing.dart';
+import '../../domain/usecases/update_machine_profile.dart';
 import '../../../wake_on_lan/domain/usecases/wake_machine.dart';
 import 'command_execution_state.dart';
 import 'machine_state.dart';
@@ -26,6 +27,7 @@ class MachineCubit extends Cubit<MachineState> {
   MachineCubit({
     required LoadMachineProfiles loadMachineProfiles,
     required SaveMachinePairing saveMachinePairing,
+    required UpdateMachineProfile updateMachineProfile,
     required ReadMachineToken readMachineToken,
     required ExecuteAgentCommand executeAgentCommand,
     required LoadPerformanceHistory loadPerformanceHistory,
@@ -35,6 +37,7 @@ class MachineCubit extends Cubit<MachineState> {
   }) : this._(
          loadMachineProfiles,
          saveMachinePairing,
+         updateMachineProfile,
          readMachineToken,
          executeAgentCommand,
          loadPerformanceHistory,
@@ -46,6 +49,7 @@ class MachineCubit extends Cubit<MachineState> {
   MachineCubit._(
     this._loadMachineProfiles,
     this._saveMachinePairing,
+    this._updateMachineProfile,
     this._readMachineToken,
     this._executeAgentCommand,
     this._loadPerformanceHistory,
@@ -60,6 +64,7 @@ class MachineCubit extends Cubit<MachineState> {
 
   final LoadMachineProfiles _loadMachineProfiles;
   final SaveMachinePairing _saveMachinePairing;
+  final UpdateMachineProfile _updateMachineProfile;
   final ReadMachineToken _readMachineToken;
   final ExecuteAgentCommand _executeAgentCommand;
   final LoadPerformanceHistory _loadPerformanceHistory;
@@ -146,6 +151,52 @@ class MachineCubit extends Cubit<MachineState> {
     } catch (error) {
       return 'Não foi possível salvar o pareamento: $error';
     }
+  }
+
+  Future<String?> updateMachineHost(String profileId, String host) async {
+    final index = state.profiles.indexWhere(
+      (profile) => profile.id == profileId,
+    );
+    if (index < 0) return 'A máquina selecionada não foi encontrada.';
+
+    final currentProfile = state.profiles[index];
+    final selected = state.selectedMachineId == profileId;
+    if (selected && currentProfile.host != host) _wakeAttemptId++;
+
+    final MachineProfile updatedProfile;
+    try {
+      updatedProfile = await _updateMachineProfile(
+        currentProfile.copyWith(host: host),
+      );
+    } catch (error) {
+      return 'Não foi possível atualizar o endereço IP: $error';
+    }
+    if (isClosed) return null;
+
+    final profiles = List<MachineProfile>.of(state.profiles);
+    final currentIndex = profiles.indexWhere(
+      (profile) => profile.id == profileId,
+    );
+    if (currentIndex < 0) return 'A máquina não está mais cadastrada.';
+    profiles[currentIndex] = updatedProfile;
+    emit(state.copyWith(profiles: profiles));
+
+    if (state.selectedMachineId == profileId &&
+        currentProfile.host != updatedProfile.host) {
+      _wakeAttemptId++;
+      await _agentGateway.disconnect();
+      if (isClosed || state.selectedMachineId != profileId) return null;
+      emit(
+        state.copyWith(
+          connection: const AgentConnectionSnapshot(
+            status: AgentConnectionStatus.connecting,
+          ),
+          wakeOnLan: const WakeOnLanExecutionState(),
+        ),
+      );
+      await _connect(updatedProfile);
+    }
+    return null;
   }
 
   Future<void> reconnectSelected() async {
@@ -240,7 +291,7 @@ class MachineCubit extends Cubit<MachineState> {
             status: WakeOnLanStatus.timedOut,
             attempts: attempts,
             message:
-                'O agente não voltou online após $attempts tentativas. Verifique o WoL, a rede e tente novamente.',
+                'Não foi possível conectar após $attempts tentativas. Verifique o WoL e a rede e tente novamente.',
           ),
         ),
       );

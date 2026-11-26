@@ -41,6 +41,10 @@ class MachineRepositoryImpl implements MachineRepository {
   }
 
   @override
+  Future<void> updateProfile(MachineProfile profile) =>
+      _localDataSource.saveProfile(profile);
+
+  @override
   Future<String> readToken(String profileId) =>
       _tokenDataSource.readToken(profileId);
 

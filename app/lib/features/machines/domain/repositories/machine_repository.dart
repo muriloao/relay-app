@@ -6,5 +6,7 @@ abstract interface class MachineRepository {
 
   Future<MachineProfile> savePairing(PairingPayload pairing);
 
+  Future<void> updateProfile(MachineProfile profile);
+
   Future<String> readToken(String profileId);
 }

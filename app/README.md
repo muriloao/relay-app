@@ -60,8 +60,7 @@ O token é escrito no armazenamento seguro antes do perfil. Se a gravação do p
 
 ## Próximas entregas
 
-1. Permitir editar o IP de uma máquina já cadastrada quando o endereço mudar.
-2. Implementar início automático do agente e execução em segundo plano no Windows e no macOS, com prevenção de instâncias duplicadas.
-3. Validar Wake-on-LAN em redes e placas físicas diferentes; o envio do pacote não confirma que a máquina acordou.
+1. Implementar início automático do agente e execução em segundo plano no Windows e no macOS, com prevenção de instâncias duplicadas.
+2. Validar Wake-on-LAN em redes e placas físicas diferentes; o envio do pacote não confirma que a máquina acordou.
 
 O protótipo em `ui/` continua como referência visual. A implementação Flutter mantém as integrações reais em suas camadas e exige confirmação antes de desligar ou reiniciar.

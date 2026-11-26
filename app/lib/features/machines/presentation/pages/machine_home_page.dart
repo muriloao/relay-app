@@ -12,6 +12,7 @@ import '../../../media/presentation/pages/media_tab_page.dart';
 import '../../../media/presentation/media_command_ui_state.dart';
 import '../../../metrics/domain/entities/performance_sample.dart';
 import '../../../pairing/domain/entities/pairing_payload.dart';
+import '../../../pairing/domain/validators/ip_address_validator.dart';
 import '../../domain/entities/machine_profile.dart';
 import '../cubit/command_execution_state.dart';
 import '../cubit/machine_cubit.dart';
@@ -45,6 +46,80 @@ class MachineHomePage extends StatelessWidget {
     );
     if (!context.mounted || error == null) return;
     _showMessage(context, error);
+  }
+
+  Future<void> _editMachineIp(
+    BuildContext context,
+    MachineProfile profile,
+  ) async {
+    final controller = TextEditingController(text: profile.host);
+    try {
+      String? validationError;
+      final host = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: Text('Editar IP de ${profile.name}'),
+            content: TextField(
+              controller: controller,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              decoration: InputDecoration(
+                labelText: 'Endereço IP',
+                hintText: '192.168.1.10',
+                errorText: validationError,
+              ),
+              onSubmitted: (_) {
+                final value = normalizeIpAddress(controller.text);
+                if (!isValidIpAddress(value)) {
+                  setDialogState(
+                    () => validationError = 'Informe um endereço IP válido.',
+                  );
+                  return;
+                }
+                Navigator.of(dialogContext).pop(value);
+              },
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final value = normalizeIpAddress(controller.text);
+                  if (!isValidIpAddress(value)) {
+                    setDialogState(
+                      () => validationError = 'Informe um endereço IP válido.',
+                    );
+                    return;
+                  }
+                  Navigator.of(dialogContext).pop(value);
+                },
+                child: const Text('Salvar IP'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (!context.mounted || host == null) return;
+
+      final cubit = context.read<MachineCubit>();
+      final isSelected = cubit.state.selectedMachineId == profile.id;
+      final willReconnect =
+          isSelected && profile.host != normalizeIpAddress(host);
+      final error = await cubit.updateMachineHost(profile.id, host);
+      if (!context.mounted) return;
+      _showMessage(
+        context,
+        error ??
+            (willReconnect
+                ? 'Endereço atualizado. Reconectando à máquina…'
+                : 'Endereço IP atualizado.'),
+      );
+    } finally {
+      controller.dispose();
+    }
   }
 
   void _showMessage(BuildContext context, String message) {
@@ -102,6 +177,7 @@ class MachineHomePage extends StatelessWidget {
           state: state,
           onMachineSelected: (profileId) =>
               context.read<MachineCubit>().selectMachine(profileId),
+          onEditMachine: (profile) => _editMachineIp(context, profile),
           onAddMachine: () => _addMachine(context),
         ),
         appBar: AppBar(

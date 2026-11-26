@@ -13,6 +13,7 @@ import '../../features/machines/domain/repositories/machine_repository.dart';
 import '../../features/machines/domain/usecases/load_machine_profiles.dart';
 import '../../features/machines/domain/usecases/read_machine_token.dart';
 import '../../features/machines/domain/usecases/save_machine_pairing.dart';
+import '../../features/machines/domain/usecases/update_machine_profile.dart';
 import '../../features/machines/presentation/cubit/machine_cubit.dart';
 import '../../features/metrics/data/datasources/hive_performance_history_data_source.dart';
 import '../../features/metrics/data/repositories/performance_history_repository_impl.dart';
@@ -73,6 +74,9 @@ Future<void> configureDependencies() async {
     ..registerLazySingleton<SaveMachinePairing>(
       () => SaveMachinePairing(getIt<MachineRepository>()),
     )
+    ..registerLazySingleton<UpdateMachineProfile>(
+      () => UpdateMachineProfile(getIt<MachineRepository>()),
+    )
     ..registerLazySingleton<ReadMachineToken>(
       () => ReadMachineToken(getIt<MachineRepository>()),
     )
@@ -104,6 +108,7 @@ Future<void> configureDependencies() async {
       () => MachineCubit(
         loadMachineProfiles: getIt<LoadMachineProfiles>(),
         saveMachinePairing: getIt<SaveMachinePairing>(),
+        updateMachineProfile: getIt<UpdateMachineProfile>(),
         readMachineToken: getIt<ReadMachineToken>(),
         executeAgentCommand: getIt<ExecuteAgentCommand>(),
         loadPerformanceHistory: getIt<LoadPerformanceHistory>(),

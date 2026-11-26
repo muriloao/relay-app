@@ -11,6 +11,7 @@ import 'package:relay_app/features/machines/domain/repositories/machine_reposito
 import 'package:relay_app/features/machines/domain/usecases/load_machine_profiles.dart';
 import 'package:relay_app/features/machines/domain/usecases/read_machine_token.dart';
 import 'package:relay_app/features/machines/domain/usecases/save_machine_pairing.dart';
+import 'package:relay_app/features/machines/domain/usecases/update_machine_profile.dart';
 import 'package:relay_app/features/pairing/domain/entities/pairing_payload.dart';
 import 'package:relay_app/features/machines/presentation/cubit/command_execution_state.dart';
 import 'package:relay_app/features/machines/presentation/cubit/machine_cubit.dart';
@@ -31,6 +32,7 @@ void main() {
     cubit = MachineCubit(
       loadMachineProfiles: LoadMachineProfiles(repository),
       saveMachinePairing: SaveMachinePairing(repository),
+      updateMachineProfile: UpdateMachineProfile(repository),
       readMachineToken: ReadMachineToken(repository),
       executeAgentCommand: ExecuteAgentCommand(gateway),
       loadPerformanceHistory: LoadPerformanceHistory(repository),
@@ -122,6 +124,7 @@ void main() {
     final metricCubit = MachineCubit(
       loadMachineProfiles: LoadMachineProfiles(repository),
       saveMachinePairing: SaveMachinePairing(repository),
+      updateMachineProfile: UpdateMachineProfile(repository),
       readMachineToken: ReadMachineToken(repository),
       executeAgentCommand: ExecuteAgentCommand(gateway),
       loadPerformanceHistory: LoadPerformanceHistory(repository),
@@ -216,6 +219,9 @@ class _TestRepository
   @override
   Future<MachineProfile> savePairing(PairingPayload pairing) =>
       throw UnimplementedError();
+
+  @override
+  Future<void> updateProfile(MachineProfile profile) async {}
 
   @override
   Future<List<PerformanceSample>> load(String machineId) async =>

@@ -10,12 +10,14 @@ class MachineDrawer extends StatelessWidget {
   const MachineDrawer({
     required this.state,
     required this.onMachineSelected,
+    required this.onEditMachine,
     required this.onAddMachine,
     super.key,
   });
 
   final MachineState state;
   final ValueChanged<String> onMachineSelected;
+  final ValueChanged<MachineProfile> onEditMachine;
   final VoidCallback onAddMachine;
 
   @override
@@ -89,6 +91,10 @@ class MachineDrawer extends StatelessWidget {
                             profile: profile,
                             selected: selected,
                             connection: selected ? state.connection : null,
+                            onEdit: () {
+                              Navigator.of(context).pop();
+                              onEditMachine(profile);
+                            },
                             onTap: () {
                               Navigator.of(context).pop();
                               onMachineSelected(profile.id);
@@ -137,12 +143,14 @@ class _MachineDrawerItem extends StatelessWidget {
     required this.profile,
     required this.selected,
     required this.connection,
+    required this.onEdit,
     required this.onTap,
   });
 
   final MachineProfile profile;
   final bool selected;
   final AgentConnectionSnapshot? connection;
+  final VoidCallback onEdit;
   final VoidCallback onTap;
 
   @override
@@ -189,6 +197,11 @@ class _MachineDrawerItem extends StatelessWidget {
                     _ConnectionBadge(label: status.label, color: status.color),
                   ],
                 ),
+              ),
+              IconButton(
+                tooltip: 'Editar endereço IP',
+                onPressed: onEdit,
+                icon: const Icon(Icons.edit_outlined),
               ),
               if (selected) ...[
                 const SizedBox(width: 8),
