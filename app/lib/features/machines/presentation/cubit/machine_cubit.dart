@@ -20,6 +20,9 @@ import 'machine_state.dart';
 import 'wake_on_lan_execution_state.dart';
 
 class MachineCubit extends Cubit<MachineState> {
+  static const _wakeConnectionTimeout = Duration(seconds: 90);
+  static const _wakeRetryInterval = Duration(seconds: 3);
+
   MachineCubit({
     required LoadMachineProfiles loadMachineProfiles,
     required SaveMachinePairing saveMachinePairing,
@@ -66,6 +69,7 @@ class MachineCubit extends Cubit<MachineState> {
   final Map<String, DateTime> _lastRecordedAt = {};
   Future<void> _historyWriteQueue = Future<void>.value();
   String? _telemetryProfileId;
+  int _wakeAttemptId = 0;
   late final StreamSubscription<AgentConnectionSnapshot>
   _connectionSubscription;
 
@@ -106,6 +110,7 @@ class MachineCubit extends Cubit<MachineState> {
     }
     if (profile == null || state.selectedMachineId == profile.id) return;
 
+    _wakeAttemptId++;
     await _agentGateway.disconnect();
     if (isClosed) return;
     emit(
@@ -123,6 +128,7 @@ class MachineCubit extends Cubit<MachineState> {
 
   Future<String?> addPairing(PairingPayload pairing) async {
     try {
+      _wakeAttemptId++;
       final profile = await _saveMachinePairing(pairing);
       emit(
         state.copyWith(
@@ -144,14 +150,23 @@ class MachineCubit extends Cubit<MachineState> {
 
   Future<void> reconnectSelected() async {
     final profile = state.selectedProfile;
-    if (profile != null) await _connect(profile);
+    if (profile == null) return;
+    _wakeAttemptId++;
+    if (state.wakeOnLan.status == WakeOnLanStatus.connecting) {
+      emit(state.copyWith(wakeOnLan: const WakeOnLanExecutionState()));
+    }
+    await _connect(profile);
   }
 
   Future<void> wakeSelectedMachine() async {
     final profile = state.selectedProfile;
-    if (profile == null || state.wakeOnLan.status == WakeOnLanStatus.sending) {
+    if (profile == null ||
+        state.connection.status == AgentConnectionStatus.online ||
+        state.wakeOnLan.status == WakeOnLanStatus.sending ||
+        state.wakeOnLan.status == WakeOnLanStatus.connecting) {
       return;
     }
+    final attemptId = ++_wakeAttemptId;
     emit(
       state.copyWith(
         wakeOnLan: const WakeOnLanExecutionState(
@@ -161,17 +176,8 @@ class MachineCubit extends Cubit<MachineState> {
     );
     try {
       await _wakeMachine(profile.mac);
-      if (isClosed || state.selectedMachineId != profile.id) return;
-      emit(
-        state.copyWith(
-          wakeOnLan: const WakeOnLanExecutionState(
-            status: WakeOnLanStatus.sent,
-            message: 'Pacote enviado. A máquina pode levar alguns segundos para iniciar.',
-          ),
-        ),
-      );
     } catch (error) {
-      if (isClosed || state.selectedMachineId != profile.id) return;
+      if (!_isCurrentWakeAttempt(attemptId, profile.id)) return;
       emit(
         state.copyWith(
           wakeOnLan: WakeOnLanExecutionState(
@@ -180,7 +186,83 @@ class MachineCubit extends Cubit<MachineState> {
           ),
         ),
       );
+      return;
     }
+
+    if (!_isCurrentWakeAttempt(attemptId, profile.id)) return;
+    final deadline = DateTime.now().add(_wakeConnectionTimeout);
+    var attempts = 0;
+    emit(
+      state.copyWith(
+        wakeOnLan: const WakeOnLanExecutionState(
+          status: WakeOnLanStatus.connecting,
+          message: 'Pacote enviado. Aguardando o agente voltar online…',
+        ),
+      ),
+    );
+
+    while (_isCurrentWakeAttempt(attemptId, profile.id) &&
+        DateTime.now().isBefore(deadline)) {
+      attempts++;
+      emit(
+        state.copyWith(
+          wakeOnLan: WakeOnLanExecutionState(
+            status: WakeOnLanStatus.connecting,
+            attempts: attempts,
+            message: attempts == 1
+                ? 'Pacote enviado. Conectando ao agente…'
+                : 'Aguardando a máquina iniciar (tentativa $attempts)…',
+          ),
+        ),
+      );
+
+      await _connect(profile);
+      if (!_isCurrentWakeAttempt(attemptId, profile.id)) return;
+      if (_agentGateway.snapshot.status == AgentConnectionStatus.online) {
+        _markWakeConnected(profile.id);
+        return;
+      }
+
+      final remaining = deadline.difference(DateTime.now());
+      if (remaining <= Duration.zero) break;
+      await Future<void>.delayed(
+        remaining < _wakeRetryInterval ? remaining : _wakeRetryInterval,
+      );
+    }
+
+    if (!_isCurrentWakeAttempt(attemptId, profile.id)) return;
+    if (_agentGateway.snapshot.status == AgentConnectionStatus.online) {
+      _markWakeConnected(profile.id);
+    } else {
+      emit(
+        state.copyWith(
+          wakeOnLan: WakeOnLanExecutionState(
+            status: WakeOnLanStatus.timedOut,
+            attempts: attempts,
+            message:
+                'O agente não voltou online após $attempts tentativas. Verifique o WoL, a rede e tente novamente.',
+          ),
+        ),
+      );
+    }
+  }
+
+  bool _isCurrentWakeAttempt(int attemptId, String machineId) =>
+      !isClosed &&
+      _wakeAttemptId == attemptId &&
+      state.selectedMachineId == machineId;
+
+  void _markWakeConnected(String machineId) {
+    if (isClosed || state.selectedMachineId != machineId) return;
+    _wakeAttemptId++;
+    emit(
+      state.copyWith(
+        wakeOnLan: const WakeOnLanExecutionState(
+          status: WakeOnLanStatus.connected,
+          message: 'Máquina reconectada.',
+        ),
+      ),
+    );
   }
 
   Future<void> _loadHistory(String machineId) async {
@@ -210,7 +292,21 @@ class MachineCubit extends Cubit<MachineState> {
 
   void _handleConnectionUpdate(AgentConnectionSnapshot connection) {
     if (isClosed) return;
-    emit(state.copyWith(connection: connection));
+    if (connection.status == AgentConnectionStatus.online &&
+        state.wakeOnLan.status == WakeOnLanStatus.connecting) {
+      _wakeAttemptId++;
+      emit(
+        state.copyWith(
+          connection: connection,
+          wakeOnLan: const WakeOnLanExecutionState(
+            status: WakeOnLanStatus.connected,
+            message: 'Máquina reconectada.',
+          ),
+        ),
+      );
+    } else {
+      emit(state.copyWith(connection: connection));
+    }
 
     final sample = connection.latestMetrics;
     final machineId = _telemetryProfileId;
@@ -344,6 +440,7 @@ class MachineCubit extends Cubit<MachineState> {
 
   @override
   Future<void> close() async {
+    _wakeAttemptId++;
     await _connectionSubscription.cancel();
     await _historyWriteQueue;
     return super.close();

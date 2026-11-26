@@ -23,7 +23,7 @@ flutter devices
 flutter run -d <device-id>
 ```
 
-O fluxo de pareamento lê e valida o QR do agente, permite revisar nome/IP, salva o perfil e tenta autenticar no WebSocket. Na tela da máquina, as abas **Visão geral** e **Mídia** podem ser trocadas por toque ou gesto horizontal. A visão geral exibe telemetria, histórico e ações de energia. A aba Mídia mostra o player e a faixa ativos, oferece play/pause, faixa anterior/próxima, volume master e mudo. O botão **Ligar** envia um pacote mágico Wake-on-LAN por UDP broadcast, diretamente do app para a rede local; ele não depende do WebSocket.
+O fluxo de pareamento lê e valida o QR do agente, permite revisar nome/IP, salva o perfil e tenta autenticar no WebSocket. Na tela da máquina, as abas **Visão geral** e **Mídia** podem ser trocadas por toque ou gesto horizontal. A visão geral exibe telemetria, histórico e ações de energia. A aba Mídia mostra player, faixa, capa, posição e duração, e oferece play/pause, faixa anterior/próxima, busca na faixa, volume master e mudo. O botão **Ligar** envia um pacote mágico Wake-on-LAN por UDP broadcast, diretamente do app para a rede local; em seguida, o app tenta reconectar ao agente por até 90 segundos.
 
 ## Arquitetura do app
 
@@ -60,8 +60,8 @@ O token é escrito no armazenamento seguro antes do perfil. Se a gravação do p
 
 ## Próximas entregas
 
-1. Implementar reconexão automática do WebSocket após a máquina acordar.
-2. Estender o protocolo do agente caso a interface passe a exibir capa, posição e duração da faixa, campos que ainda não são enviados.
+1. Permitir editar o IP de uma máquina já cadastrada quando o endereço mudar.
+2. Implementar início automático do agente e execução em segundo plano no Windows e no macOS, com prevenção de instâncias duplicadas.
 3. Validar Wake-on-LAN em redes e placas físicas diferentes; o envio do pacote não confirma que a máquina acordou.
 
 O protótipo em `ui/` continua como referência visual. A implementação Flutter mantém as integrações reais em suas camadas e exige confirmação antes de desligar ou reiniciar.

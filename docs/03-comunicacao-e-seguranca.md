@@ -50,7 +50,7 @@ Quando a máquina selecionada no menu lateral está **Offline**:
 
 1. **Disparo UDP:** O app monta o *Magic Packet* contendo o **MAC address** salvo no perfil da máquina e o envia em broadcast na mesma rede local (portas padrão UDP 7 ou 9).
 2. **Transição de estado:** A interface do app muda o status da máquina de *Offline* para *Inicializando*.
-3. **Tentativas de conexão:** O app inicia tentativas periódicas de conexão WebSocket (`ws://`) com o IP e porta cadastrados por uma janela limitada de tempo (timeout).
+3. **Tentativas de conexão:** O app tenta autenticar no WebSocket (`ws://`) com o IP e a porta cadastrados. Se uma tentativa falhar, aguarda 3 segundos e tenta novamente, sequencialmente, por uma janela de até 90 segundos; durante a espera, o botão WoL fica ocupado e o estado mostra *Iniciando/Conectando*.
 4. **Confirmação:** Assim que o agente sobe junto com a sessão do usuário e aceita a conexão autenticada, o app transita para *Online* e passa a receber métricas e estado de mídia. Caso o tempo expire sem resposta, exibe estado de *Indisponível / Timeout* (orientando verificar WoL/hardware ou atualização de IP; no macOS, considerando que o despertar confiável costuma exigir repouso/tomada e adaptador compatível).
 
 ---

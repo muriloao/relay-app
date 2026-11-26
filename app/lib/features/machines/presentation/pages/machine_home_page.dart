@@ -273,7 +273,12 @@ class _MachineWorkspaceState extends State<_MachineWorkspace> {
                   ],
                 ),
               ),
-              _MachineStatusBadge(connection: widget.connection),
+              _MachineStatusBadge(
+                connection: widget.connection,
+                wakePending:
+                    widget.wakeOnLan.status == WakeOnLanStatus.sending ||
+                    widget.wakeOnLan.status == WakeOnLanStatus.connecting,
+              ),
               if (!online) ...[
                 const SizedBox(width: 8),
                 IconButton(
@@ -409,23 +414,32 @@ class _OverviewTab extends StatelessWidget {
 }
 
 class _MachineStatusBadge extends StatelessWidget {
-  const _MachineStatusBadge({required this.connection});
+  const _MachineStatusBadge({
+    required this.connection,
+    this.wakePending = false,
+  });
 
   final AgentConnectionSnapshot connection;
+  final bool wakePending;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final online = connection.status == AgentConnectionStatus.online;
     final connecting =
+        wakePending ||
         connection.status == AgentConnectionStatus.connecting ||
         connection.status == AgentConnectionStatus.authenticating;
     final label = online
         ? 'Online'
+        : wakePending
+        ? 'Iniciando'
         : connecting
         ? 'Conectando'
         : 'Offline';
     final color = online
+        ? theme.colorScheme.primary
+        : wakePending
         ? theme.colorScheme.primary
         : connection.status == AgentConnectionStatus.error
         ? theme.colorScheme.error
@@ -667,8 +681,11 @@ class _EnergyControlsSection extends StatelessWidget {
                         RegExp(r'^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$')
                             .hasMatch(profile?.mac ?? '') &&
                         !kIsWeb;
+                    final wakeBusy =
+                        wakeOnLan.status == WakeOnLanStatus.sending ||
+                        wakeOnLan.status == WakeOnLanStatus.connecting;
                     final sending = wake
-                        ? wakeOnLan.status == WakeOnLanStatus.sending
+                        ? wakeBusy
                         : execution?.status == CommandExecutionStatus.sending;
                     return _EnergyActionItem(
                       width: tileWidth,
@@ -677,7 +694,7 @@ class _EnergyControlsSection extends StatelessWidget {
                       online: online,
                       supported: wake ? wakeSupported : supported,
                       enabled: wake
-                          ? !online && wakeSupported
+                          ? !online && wakeSupported && !wakeBusy
                           : online && supported,
                       busy: sending,
                       execution: execution,
@@ -740,14 +757,19 @@ class _EnergyActionItem extends StatelessWidget {
             _ => null,
           }
         : switch (wakeOnLan!.status) {
-            WakeOnLanStatus.sent => wakeOnLan!.message,
+            WakeOnLanStatus.connecting => wakeOnLan!.message,
+            WakeOnLanStatus.connected => wakeOnLan!.message,
+            WakeOnLanStatus.timedOut => wakeOnLan!.message,
             WakeOnLanStatus.failed => wakeOnLan!.message,
             _ => null,
           };
     final statusColor =
         execution?.status == CommandExecutionStatus.failed ||
-            wakeOnLan?.status == WakeOnLanStatus.failed
+            wakeOnLan?.status == WakeOnLanStatus.failed ||
+            wakeOnLan?.status == WakeOnLanStatus.timedOut
         ? theme.colorScheme.error
+        : wakeOnLan?.status == WakeOnLanStatus.connected
+        ? theme.colorScheme.primary
         : execution?.status == CommandExecutionStatus.transitionUnconfirmed
         ? theme.colorScheme.secondary
         : theme.colorScheme.onSurfaceVariant;
@@ -762,7 +784,11 @@ class _EnergyActionItem extends StatelessWidget {
             enabled: enabled,
             busy: busy,
             icon: action.icon,
-            label: busy ? 'Enviando…' : action.label,
+            label: busy
+                ? wakeOnLan?.status == WakeOnLanStatus.connecting
+                      ? 'Conectando…'
+                      : 'Enviando…'
+                : action.label,
             subtitle: action.subtitle,
             onPressed: onPressed,
           ),
