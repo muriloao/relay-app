@@ -114,7 +114,7 @@ Perfis criados por versões anteriores em `shared_preferences` são migrados par
 - **Gerenciador de Pareamento e Perfil:**
   - Lê o QR Code exibido no terminal do agente a partir do menu lateral (*Adicionar máquina*) e extrai os 5 campos definidos (**IP**, **porta**, **MAC address**, **token de pareamento** e **nome da máquina**).
   - Permite revisar nome/IP, salva o perfil em Hive e guarda o token no armazenamento seguro do sistema. A conexão autenticada é tentada após a gravação local; falhas de conexão não descartam o perfil.
-  - A edição de perfil/IP após o pareamento continua prevista, ainda não está implementada.
+  - Permite editar o IP salvo pelo menu de máquinas. O perfil é persistido com o mesmo identificador e token; se for a máquina selecionada, o app desconecta e tenta autenticar novamente no endereço atualizado.
 - **Módulo Wake-on-LAN (WoL):**
   - Monta e dispara o pacote mágico UDP diretamente para o endereço MAC salvo na mesma rede local, operando de forma totalmente independente do agente desktop.
 - **Cliente WebSocket LAN:**
