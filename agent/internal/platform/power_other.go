@@ -17,4 +17,4 @@ func (*Native) ExecutePower(_ context.Context, action string) error {
 	return fmt.Errorf("ação de energia não suportada neste sistema: %s", action)
 }
 
-func (*Native) Capabilities() []string { return []string{"metrics"} }
+func (*Native) Capabilities() []string { return []string{"metrics", "system_info"} }

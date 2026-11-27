@@ -232,5 +232,5 @@ func (*Native) ExecutePower(ctx context.Context, action string) error {
 }
 
 func (*Native) Capabilities() []string {
-	return []string{"metrics", "media", "power", "power.lock", "power.shutdown", "power.restart"}
+	return []string{"metrics", "system_info", "media", "power", "power.lock", "power.shutdown", "power.restart"}
 }

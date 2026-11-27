@@ -46,6 +46,7 @@ func (s *Server) Run(ctx context.Context) error {
 	mux.HandleFunc("/admin/pairing", s.localOnly(s.pairing))
 	server := &http.Server{Addr: fmt.Sprintf("0.0.0.0:%d", s.cfg.Port), Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	go s.broadcastMetrics(ctx)
+	go s.broadcastSystemInfo(ctx)
 	go func() { <-ctx.Done(); _ = server.Shutdown(context.Background()) }()
 	s.log.Info("daemon iniciado", "port", s.cfg.Port, "machine", s.cfg.Name)
 	err := server.ListenAndServe()
@@ -123,6 +124,7 @@ func (s *Server) websocket(w http.ResponseWriter, r *http.Request) {
 	s.clients.Store(c, struct{}{})
 	defer s.clients.Delete(c)
 	s.publishMedia(ctx, c, true)
+	s.publishSystemInfo(ctx, c)
 	for {
 		_, raw, err := c.Read(ctx)
 		if err != nil {
@@ -135,6 +137,47 @@ func (s *Server) websocket(w http.ResponseWriter, r *http.Request) {
 		}
 		s.handleMessage(c, ctx, msg)
 	}
+}
+
+func (s *Server) broadcastSystemInfo(ctx context.Context) {
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			active := false
+			s.clients.Range(func(_, _ any) bool { active = true; return false })
+			if active {
+				s.publishSystemInfo(ctx, nil)
+			}
+		}
+	}
+}
+
+func (s *Server) publishSystemInfo(ctx context.Context, only *websocket.Conn) {
+	info, err := s.platform.SystemInfo(ctx)
+	if err != nil {
+		s.log.Warn("system information collection failed", "error", err)
+		return
+	}
+	response := marshal(protocol.Response{Type: "system_info_update", Status: info.Status, Payload: info})
+	sendTo := func(c *websocket.Conn) {
+		writeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		if err := c.Write(writeCtx, websocket.MessageText, response); err != nil {
+			s.log.Debug("system information delivery failed", "error", err)
+		}
+	}
+	if only != nil {
+		sendTo(only)
+		return
+	}
+	s.clients.Range(func(key, _ any) bool {
+		sendTo(key.(*websocket.Conn))
+		return true
+	})
 }
 
 func (s *Server) handleMessage(c *websocket.Conn, ctx context.Context, msg protocol.Message) {

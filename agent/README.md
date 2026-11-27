@@ -75,6 +75,8 @@ docs/                  visão geral e requisitos do produto
 - A API Admin e a API WebSocket compartilham a mesma porta; rotas `/admin/*` só respondem a clientes loopback.
 - `/ws` exige a mensagem inicial `{"type":"auth","token":"…"}` e transmite `auth_ok` ou `auth_error`.
 - Métricas de CPU, RAM e rede são coletadas com `gopsutil` a cada segundo somente enquanto existir cliente autenticado.
+- Informações e saúde do sistema são enviadas no evento `system_info_update` ao autenticar e, enquanto houver cliente conectado, a cada minuto. Incluem sistema/versão/arquitetura, tempo ligado, processador e núcleos, RAM total e volumes locais; temperatura e bateria aparecem somente quando o hardware e o sistema operacional permitem consultá-las.
+- A coleta de informações classifica a resposta como `ok`, `partial` ou `error` e informa falhas por fonte. Em macOS, o armazenamento representa o volume raiz; no Windows, são enviados os volumes locais acessíveis. A temperatura representa o sensor de sistema mais quente disponível, não necessariamente a CPU.
 - CPU e taxas de rede são calculadas por diferença entre contadores; a primeira amostra após conectar/reconectar inicializa a base e pode trazer CPU/rede em zero.
 - Rede agrega todas as interfaces ativas que não sejam loopback, inclusive interfaces virtuais. Queda/reset de contador retorna taxa zero na amostra e redefine a base.
 - Falhas de fonte são enviadas como `metrics_error` com as fontes e mensagens; o cliente pode marcar esses dados como desatualizados até o próximo `metrics_update` (`status: "ok").

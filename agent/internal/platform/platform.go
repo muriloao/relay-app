@@ -16,6 +16,41 @@ type Metrics struct {
 	UploadBytesPerSecond   uint64  `json:"upload_bytes_per_second"`
 }
 
+type SystemInfo struct {
+	CapturedAt       time.Time             `json:"captured_at"`
+	Status           string                `json:"status"`
+	OS               string                `json:"os,omitempty"`
+	OSVersion        string                `json:"os_version,omitempty"`
+	Architecture     string                `json:"architecture,omitempty"`
+	UptimeSeconds    uint64                `json:"uptime_seconds,omitempty"`
+	CPUModel         string                `json:"cpu_model,omitempty"`
+	CPUPhysicalCores int                   `json:"cpu_physical_cores,omitempty"`
+	CPULogicalCores  int                   `json:"cpu_logical_cores,omitempty"`
+	MemoryTotalBytes uint64                `json:"memory_total_bytes,omitempty"`
+	Volumes          []StorageVolume       `json:"volumes,omitempty"`
+	Temperature      *TemperatureReading   `json:"temperature,omitempty"`
+	Battery          *BatteryInfo          `json:"battery,omitempty"`
+	Failures         []MetricSourceFailure `json:"failures,omitempty"`
+}
+
+type StorageVolume struct {
+	Mountpoint  string  `json:"mountpoint"`
+	TotalBytes  uint64  `json:"total_bytes"`
+	FreeBytes   uint64  `json:"free_bytes"`
+	UsedPercent float64 `json:"used_percent"`
+}
+
+type TemperatureReading struct {
+	Label   string  `json:"label"`
+	Celsius float64 `json:"celsius"`
+}
+
+type BatteryInfo struct {
+	Percent     int    `json:"percent"`
+	Charging    bool   `json:"charging"`
+	PowerSource string `json:"power_source,omitempty"`
+}
+
 type MediaState struct {
 	Status      string `json:"status"`
 	Player      string `json:"player,omitempty"`
@@ -35,6 +70,7 @@ type MediaState struct {
 type Provider interface {
 	Capabilities() []string
 	Metrics(context.Context) (Metrics, error)
+	SystemInfo(context.Context) (SystemInfo, error)
 	MediaState(context.Context) (MediaState, error)
 	ExecutePower(context.Context, string) error
 	ExecuteMedia(context.Context, string, *float64) error
