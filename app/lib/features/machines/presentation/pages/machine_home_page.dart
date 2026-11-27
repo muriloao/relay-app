@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:relay_app/app/theme/relay_theme.dart';
 
 import '../../../agent/domain/entities/agent_command.dart';
 import '../../../agent/domain/entities/agent_connection_snapshot.dart';
@@ -171,7 +172,6 @@ class MachineHomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => BlocBuilder<MachineCubit, MachineState>(
     builder: (context, state) {
-      final theme = Theme.of(context);
       return Scaffold(
         drawer: MachineDrawer(
           state: state,
@@ -180,35 +180,13 @@ class MachineHomePage extends StatelessWidget {
           onEditMachine: (profile) => _editMachineIp(context, profile),
           onAddMachine: () => _addMachine(context),
         ),
-        appBar: AppBar(
-          leading: Builder(
-            builder: (context) => IconButton(
-              tooltip: 'Abrir menu de máquinas',
-              onPressed: Scaffold.of(context).openDrawer,
-              icon: const Icon(Icons.menu),
-            ),
-          ),
-          title: const Text('Relay'),
-          actions: [
-            if (state.selectedProfile case final profile?)
-              Padding(
-                padding: const EdgeInsets.only(right: 20),
-                child: Center(
-                  child: Text(
-                    '${profile.host}:${profile.port}',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
         body: SafeArea(
           child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1240),
-              child: _buildBody(context, state),
+            child: Builder(
+              builder: (pageContext) => ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1240),
+                child: _buildBody(pageContext, state),
+              ),
             ),
           ),
         ),
@@ -264,6 +242,8 @@ class MachineHomePage extends StatelessWidget {
         );
         unawaited(context.read<MachineCubit>().executeCommand(command));
       },
+      onOpenMachines: () => Scaffold.of(context).openDrawer(),
+      onEditMachine: () => _editMachineIp(context, selected),
     );
   }
 }
@@ -281,6 +261,8 @@ class _MachineWorkspace extends StatefulWidget {
     required this.onWake,
     required this.onPowerAction,
     required this.onMediaCommand,
+    required this.onOpenMachines,
+    required this.onEditMachine,
   });
 
   final MachineProfile profile;
@@ -294,6 +276,8 @@ class _MachineWorkspace extends StatefulWidget {
   final VoidCallback onWake;
   final ValueChanged<String> onPowerAction;
   final void Function(String action, double? value) onMediaCommand;
+  final VoidCallback onOpenMachines;
+  final VoidCallback onEditMachine;
 
   @override
   State<_MachineWorkspace> createState() => _MachineWorkspaceState();
@@ -320,15 +304,31 @@ class _MachineWorkspaceState extends State<_MachineWorkspace> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final online = widget.connection.status == AgentConnectionStatus.online;
-
+    final horizontalPadding = MediaQuery.sizeOf(context).width < 600
+        ? 18.0
+        : 24.0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 12),
+      padding: EdgeInsets.fromLTRB(horizontalPadding, 18, horizontalPadding, 8),
       child: Column(
         children: [
           Row(
             children: [
+              SizedBox(
+                width: 36,
+                height: 36,
+                child: OutlinedButton(
+                  onPressed: widget.onOpenMachines,
+                  style: OutlinedButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    side: const BorderSide(color: RelayPalette.border),
+                  ),
+                  child: const Icon(Icons.menu, size: 18),
+                ),
+              ),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -337,35 +337,53 @@ class _MachineWorkspaceState extends State<_MachineWorkspace> {
                       widget.profile.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleLarge,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontSize: 18, fontWeight: FontWeight.w600),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${widget.profile.host}:${widget.profile.port}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        _MachineStatusBadge(
+                          connection: widget.connection,
+                          wakePending:
+                              widget.wakeOnLan.status ==
+                                  WakeOnLanStatus.sending ||
+                              widget.wakeOnLan.status ==
+                                  WakeOnLanStatus.connecting,
+                        ),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            widget.profile.host,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  fontFamily: 'monospace',
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-              _MachineStatusBadge(
-                connection: widget.connection,
-                wakePending:
-                    widget.wakeOnLan.status == WakeOnLanStatus.sending ||
-                    widget.wakeOnLan.status == WakeOnLanStatus.connecting,
-              ),
-              if (!online) ...[
-                const SizedBox(width: 8),
+              if (widget.connection.status != AgentConnectionStatus.online)
                 IconButton(
                   tooltip: 'Conectar novamente',
                   onPressed: widget.onRetry,
-                  icon: const Icon(Icons.refresh),
+                  icon: const Icon(Icons.refresh, size: 18),
                 ),
-              ],
+              IconButton(
+                tooltip: 'Editar endereço IP',
+                onPressed: widget.onEditMachine,
+                icon: const Icon(Icons.tune, size: 18),
+              ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
           _MachineTabs(selectedPage: _selectedPage, onSelected: _selectPage),
           const SizedBox(height: 8),
           Expanded(
@@ -396,10 +414,77 @@ class _MachineWorkspaceState extends State<_MachineWorkspace> {
               ],
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
+          _ConnectionFooter(connection: widget.connection),
           _PageIndicator(selectedPage: _selectedPage, onSelected: _selectPage),
         ],
       ),
+    );
+  }
+}
+
+class _ConnectionFooter extends StatelessWidget {
+  const _ConnectionFooter({required this.connection});
+
+  final AgentConnectionSnapshot connection;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final online = connection.status == AgentConnectionStatus.online;
+    final remoteMachine = connection.machineName ?? 'Computador remoto';
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.only(top: 14),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: RelayPalette.border)),
+      ),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        runAlignment: WrapAlignment.center,
+        spacing: 18,
+        runSpacing: 10,
+        children: [
+          _FooterItem(
+            icon: Icons.wifi_tethering,
+            label: online ? 'Agente conectado' : 'Agente desconectado',
+            color: online ? theme.colorScheme.primary : null,
+          ),
+          const _FooterItem(
+            icon: Icons.shield_outlined,
+            label: 'Conexão local e segura',
+          ),
+          _FooterItem(
+            icon: Icons.desktop_windows_outlined,
+            label: remoteMachine,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FooterItem extends StatelessWidget {
+  const _FooterItem({required this.icon, required this.label, this.color});
+
+  final IconData icon;
+  final String label;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = color ?? Theme.of(context).colorScheme.onSurfaceVariant;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13, color: foreground),
+        const SizedBox(width: 7),
+        Text(
+          label,
+          style: Theme.of(context).textTheme.labelSmall
+              ?.copyWith(color: foreground),
+        ),
+      ],
     );
   }
 }
@@ -479,12 +564,6 @@ class _OverviewTab extends StatelessWidget {
         onWake: onWake,
         onPowerAction: onPowerAction,
       ),
-      const SizedBox(height: 20),
-      Text(
-        'Pareamento e comunicação acontecem na rede local.',
-        style: Theme.of(context).textTheme.bodySmall
-            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-      ),
     ],
   );
 }
@@ -559,15 +638,17 @@ class _MachineTabs extends StatelessWidget {
   final ValueChanged<int> onSelected;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final theme = Theme.of(context);
-      const items = [
-        (Icons.tune_rounded, 'Visão geral', '01'),
-        (Icons.headphones_rounded, 'Mídia', '02'),
-      ];
-
-      return Row(
+  Widget build(BuildContext context) {
+    const items = [
+      (Icons.tune_rounded, 'Visão geral', '01'),
+      (Icons.headphones_rounded, 'Mídia', '02'),
+    ];
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: RelayPalette.border)),
+      ),
+      child: Row(
         children: [
           for (var index = 0; index < items.length; index++)
             _MachineTab(
@@ -577,19 +658,10 @@ class _MachineTabs extends StatelessWidget {
               selected: selectedPage == index,
               onPressed: () => onSelected(index),
             ),
-          if (constraints.maxWidth >= 520) ...[
-            const Spacer(),
-            Text(
-              'Deslize para trocar de aba',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
         ],
-      );
-    },
-  );
+      ),
+    );
+  }
 }
 
 class _MachineTab extends StatelessWidget {
@@ -619,7 +691,7 @@ class _MachineTab extends StatelessWidget {
       child: InkWell(
         onTap: onPressed,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(0, 8, 0, 12),
+          padding: const EdgeInsets.fromLTRB(0, 8, 0, 13),
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
@@ -764,8 +836,13 @@ class _EnergyControlsSection extends StatelessWidget {
                         ? wakeBusy
                         : execution?.status == CommandExecutionStatus.sending;
                     return _EnergyActionItem(
-                      width: tileWidth,
-                      height: compact ? 96 : 115,
+                      width: wake && compact ? constraints.maxWidth : tileWidth,
+                      height: wake && compact
+                          ? 85
+                          : compact
+                          ? 95
+                          : 115,
+                      horizontal: wake && compact,
                       action: action,
                       online: online,
                       supported: wake ? wakeSupported : supported,
@@ -781,6 +858,23 @@ class _EnergyControlsSection extends StatelessWidget {
                   .toList(growable: false),
             );
           },
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Icon(
+              Icons.shield_outlined,
+              size: 13,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 7),
+            Text(
+              'Desligar e reiniciar exigem confirmação.',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
         if (!online) ...[
           const SizedBox(height: 12),
@@ -800,6 +894,7 @@ class _EnergyActionItem extends StatelessWidget {
   const _EnergyActionItem({
     required this.width,
     required this.height,
+    required this.horizontal,
     required this.action,
     required this.online,
     required this.supported,
@@ -812,6 +907,7 @@ class _EnergyActionItem extends StatelessWidget {
 
   final double width;
   final double height;
+  final bool horizontal;
   final _PowerAction action;
   final bool online;
   final bool supported;
@@ -859,6 +955,8 @@ class _EnergyActionItem extends StatelessWidget {
             height: height,
             enabled: enabled,
             busy: busy,
+            highlight: action.id == 'wake',
+            horizontal: horizontal,
             icon: action.icon,
             label: busy
                 ? wakeOnLan?.status == WakeOnLanStatus.connecting
@@ -876,6 +974,7 @@ class _EnergyActionItem extends StatelessWidget {
               style: theme.textTheme.labelSmall?.copyWith(color: statusColor),
             ),
           ] else if ((action.id == 'wake' && !supported) ||
+              action.id == 'sleep' ||
               (online && !supported)) ...[
             const SizedBox(height: 8),
             Text(
@@ -913,6 +1012,7 @@ const _powerActions = [
     subtitle: 'Wake-on-LAN',
   ),
   _PowerAction('shutdown', 'Desligar', Icons.power_settings_new_outlined),
+  _PowerAction('sleep', 'Suspender', Icons.dark_mode_outlined),
   _PowerAction('lock', 'Bloquear', Icons.lock_outline),
   _PowerAction('restart', 'Reiniciar', Icons.restart_alt),
 ];
@@ -923,6 +1023,8 @@ class _EnergyActionTile extends StatelessWidget {
     required this.height,
     required this.enabled,
     required this.busy,
+    required this.highlight,
+    required this.horizontal,
     required this.icon,
     required this.label,
     this.subtitle,
@@ -933,6 +1035,8 @@ class _EnergyActionTile extends StatelessWidget {
   final double height;
   final bool enabled;
   final bool busy;
+  final bool highlight;
+  final bool horizontal;
   final IconData icon;
   final String label;
   final String? subtitle;
@@ -941,62 +1045,101 @@ class _EnergyActionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const tileForeground = Color(0xFFE6E6E7);
-    const iconForeground = Color(0xFF858990);
+    const iconForeground = RelayPalette.mutedForeground;
+    final highlighted = enabled && highlight;
 
     return SizedBox(
       width: width,
       height: height,
       child: Material(
-        color: const Color(0xFF151515),
+        color: highlighted
+            ? Color.lerp(RelayPalette.surface, RelayPalette.primary, .07)
+            : RelayPalette.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
-          side: const BorderSide(color: Color(0xFF2D2D2F)),
+          side: BorderSide(
+            color: highlighted
+                ? RelayPalette.primary.withValues(alpha: .28)
+                : RelayPalette.border,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: Opacity(
           opacity: enabled ? 1 : .55,
           child: InkWell(
             onTap: enabled && !busy ? onPressed : null,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (busy)
-                  const SizedBox(
-                    width: 23,
-                    height: 23,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 1.6,
-                      color: iconForeground,
-                    ),
+            child: horizontal
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _buildIcon(iconForeground, highlighted),
+                      const SizedBox(width: 12),
+                      Text(
+                        label,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: highlighted
+                              ? RelayPalette.primary
+                              : RelayPalette.foreground,
+                          fontSize: 13,
+                        ),
+                      ),
+                      if (subtitle case final subtitle?) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          subtitle,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
                   )
-                else
-                  Icon(icon, size: 24, color: iconForeground),
-                const SizedBox(height: 14),
-                Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: tileForeground,
-                    fontSize: 13,
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _buildIcon(iconForeground, highlighted),
+                      const SizedBox(height: 14),
+                      Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: highlighted
+                              ? RelayPalette.primary
+                              : RelayPalette.foreground,
+                          fontSize: 13,
+                        ),
+                      ),
+                      if (subtitle case final subtitle?) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitle,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                ),
-                if (subtitle case final subtitle?) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ],
-            ),
           ),
         ),
       ),
     );
   }
+
+  Widget _buildIcon(Color iconForeground, bool highlighted) => busy
+      ? SizedBox(
+          width: 23,
+          height: 23,
+          child: CircularProgressIndicator(
+            strokeWidth: 1.6,
+            color: iconForeground,
+          ),
+        )
+      : Icon(
+          icon,
+          size: 24,
+          color: highlighted ? RelayPalette.primary : iconForeground,
+        );
 }
 
 class _ConnectionCard extends StatelessWidget {

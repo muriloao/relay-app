@@ -62,8 +62,8 @@ class _MediaTabPageState extends State<MediaTabPage> {
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 680;
         final coverSize = wide
-            ? constraints.maxHeight.clamp(220.0, 330.0).toDouble()
-            : constraints.maxWidth.clamp(180.0, 260.0).toDouble();
+            ? (constraints.maxWidth >= 950 ? 290.0 : 230.0)
+            : constraints.maxWidth.clamp(180.0, 210.0).toDouble();
         final cover = _AlbumArt(media: media, size: coverSize);
         final controls = _buildControls(
           context,
@@ -82,7 +82,7 @@ class _MediaTabPageState extends State<MediaTabPage> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     cover,
-                    const SizedBox(width: 32),
+                    SizedBox(width: constraints.maxWidth >= 950 ? 56 : 32),
                     Expanded(child: controls),
                   ],
                 )
@@ -143,7 +143,9 @@ class _MediaTabPageState extends State<MediaTabPage> {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.headlineMedium?.copyWith(
+            fontSize: 32,
             fontWeight: FontWeight.w500,
+            height: 1.15,
           ),
         ),
         if (media?.artist != null) ...[
@@ -428,7 +430,7 @@ class _AlbumArt extends StatelessWidget {
     return SizedBox.square(
       dimension: size,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(8),
         child: artwork != null
             ? Image.memory(
                 artwork,

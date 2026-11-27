@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:relay_app/app/theme/relay_theme.dart';
 
 import '../../../agent/domain/entities/agent_connection_snapshot.dart';
 import '../../domain/entities/performance_sample.dart';
@@ -49,7 +50,7 @@ class PerformanceOverview extends StatelessWidget {
             Expanded(
               child: Text(
                 'Desempenho do sistema',
-                style: theme.textTheme.titleMedium,
+                style: theme.textTheme.titleMedium?.copyWith(fontSize: 13),
               ),
             ),
             Container(
@@ -67,6 +68,7 @@ class PerformanceOverview extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 10,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -206,11 +208,11 @@ class _PerformanceCard extends StatelessWidget {
       height: height,
       child: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFF141414),
-          border: Border.all(color: const Color(0xFF2D2D2F)),
+          color: RelayPalette.surface,
+          border: Border.all(color: RelayPalette.border),
           borderRadius: BorderRadius.circular(8),
         ),
-        padding: const EdgeInsets.fromLTRB(18, 17, 18, 12),
+        padding: const EdgeInsets.fromLTRB(24, 22, 24, 17),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -220,6 +222,7 @@ class _PerformanceCard extends StatelessWidget {
                   child: Text(
                     title,
                     style: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: 12,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -254,7 +257,7 @@ class _PerformanceCard extends StatelessWidget {
             ],
             const Spacer(),
             SizedBox(
-              height: 54,
+              height: 62,
               width: double.infinity,
               child: CustomPaint(
                 painter: _SparklinePainter(
@@ -275,6 +278,7 @@ class _PerformanceCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(
+                      fontSize: 9,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -350,7 +354,7 @@ class _NetworkRate extends StatelessWidget {
           child: Text(
             '${_decimal(rate / 1000000, 1)} MB/s',
             style: theme.textTheme.titleLarge?.copyWith(
-              fontSize: 25,
+              fontSize: 28,
               fontWeight: FontWeight.w400,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
