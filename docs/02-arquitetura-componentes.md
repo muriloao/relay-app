@@ -74,9 +74,13 @@ app/lib/
     │   ├── domain/              # Entidade, contrato e casos de uso
     │   ├── data/                # Repositório, Hive e armazenamento seguro
     │   └── presentation/        # Páginas, Cubit e estado
-    └── pairing/
+    ├── pairing/
         ├── domain/              # Payload validado do QR
         └── presentation/        # Scanner e revisão do pareamento
+    └── system_health/
+        ├── domain/              # Informações e saúde da máquina
+        ├── data/                # Modelo do evento system_info_update
+        └── presentation/        # Resumo do sistema e armazenamento
 ```
 
 **Regras de dependência:**
@@ -107,7 +111,7 @@ Perfis criados por versões anteriores em `shared_preferences` são migrados par
 
 - Implementado: leitura e validação do QR, revisão do nome/IP, persistência do perfil, armazenamento seguro do token e tentativa de autenticação WebSocket.
 - O estado de conexão é publicado pelo gateway do agente e refletido na interface pelo `MachineCubit`.
-- O data source já decodifica mensagens de métricas e mídia, mas as respectivas telas e controles ainda são etapas futuras.
+- O data source decodifica mensagens de métricas, informações do sistema e mídia; a visão geral exibe desempenho e saúde da máquina, e a aba de mídia apresenta os controles e metadados recebidos.
 - Dio está configurado para uso compartilhado, mas não é usado para o protocolo atual: o agente expõe WebSocket para a comunicação do app, e sua API Admin HTTP é local à máquina desktop.
 
 ### Subcomponentes Internos
@@ -120,6 +124,7 @@ Perfis criados por versões anteriores em `shared_preferences` são migrados par
 - **Cliente WebSocket LAN:**
   - Abre e mantém a conexão WebSocket (`ws://`) com a **API LAN** na porta configurada, autenticando com o token pareado.
   - Recebe o fluxo contínuo de métricas (**CPU, RAM, rede** a cada 1 segundo com cliente conectado) e estado de mídia, envia comandos (**play/pause**, **faixa**, **volume**, **desligar**, **bloquear**, **reiniciar**) e gerencia a máquina de estados da tela (*Desligada/Offline*, *Inicializando*, *Online*, *Indisponível/Erro*).
+  - Recebe informações de saúde do agente ao conectar e a cada minuto: versão do sistema, arquitetura, tempo ligado, processador, núcleos, RAM total, espaço por volume e sensores opcionais de temperatura/bateria.
 - **Camada de Interface (Paisagem + Swipe + Drawer):**
   - Menu lateral com lista de máquinas e botão inferior para adicionar máquina via QR Code.
   - Navegação por swipe entre **Tela 1** (Energia, WoL e Métricas) e **Tela 2** (Controle de Mídia), com confirmação preventiva antes de desligar e reiniciar.
@@ -133,6 +138,8 @@ Perfis criados por versões anteriores em `shared_preferences` são migrados par
 - **Coletor de Métricas:**
   - Lê periodicamente uso de **CPU**, consumo de **RAM** e tráfego de **rede** (a cada 1 segundo quando há cliente conectado), agregando todas as interfaces ativas exceto loopback.
   - Envia `metrics_error` com as fontes que falharem; a próxima atualização saudável envia `status: "ok"`. A primeira amostra após reconexão só estabelece a base dos contadores.
+- **Informações e Saúde do Sistema:**
+  - Envia `system_info_update` ao autenticar e a cada minuto, com estado (`ok`, `partial` ou `error`) e falhas por fonte. Temperatura e bateria são campos opcionais; armazenamento mostra o volume raiz no macOS e os volumes locais acessíveis no Windows.
 - **Controlador de Mídia (Adapters por Plataforma):**
   - Isola a integração com o SO para comandos (`play_pause`, `next`, `previous`, `set_volume`, `toggle_mute`) e leitura do estado atual. No Windows usa a sessão GSMTC ativa e Core Audio; no macOS cobre inicialmente Apple Music e Spotify via AppleScript.
   - Publica `media_state` ao autenticar e quando o snapshot muda. `no_media` representa ausência normal de sessão compatível; `unavailable` indica falta de adaptador na plataforma.
