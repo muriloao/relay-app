@@ -12,6 +12,7 @@ import '../../../metrics/presentation/widgets/performance_overview.dart';
 import '../../../media/presentation/pages/media_tab_page.dart';
 import '../../../media/presentation/media_command_ui_state.dart';
 import '../../../metrics/domain/entities/performance_sample.dart';
+import '../../../system_health/presentation/widgets/system_health_overview.dart';
 import '../../../pairing/domain/entities/pairing_payload.dart';
 import '../../../pairing/domain/validators/ip_address_validator.dart';
 import '../../domain/entities/machine_profile.dart';
@@ -555,6 +556,8 @@ class _OverviewTab extends StatelessWidget {
         isHistoryLoading: isHistoryLoading,
         historyError: historyError,
       ),
+      const SizedBox(height: 28),
+      SystemHealthOverview(info: connection.systemInfo),
       const SizedBox(height: 28),
       _EnergyControlsSection(
         connection: connection,

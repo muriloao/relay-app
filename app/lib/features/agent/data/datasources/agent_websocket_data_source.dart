@@ -8,6 +8,7 @@ import '../../../machines/domain/entities/machine_profile.dart';
 import '../../../metrics/domain/entities/metrics_collection_failure.dart';
 import '../models/agent_metrics_model.dart';
 import '../models/agent_media_state_model.dart';
+import '../../../system_health/data/models/machine_system_info_model.dart';
 import '../../domain/entities/agent_command.dart';
 import '../../domain/entities/agent_command_result.dart';
 import '../../domain/entities/agent_connection_snapshot.dart';
@@ -218,6 +219,7 @@ class AgentWebSocketDataSource implements AgentGateway {
               machineName: _snapshot.machineName,
               capabilities: _snapshot.capabilities,
               latestMetrics: sample,
+              systemInfo: _snapshot.systemInfo,
               latestMediaState: _snapshot.latestMediaState,
             ),
           );
@@ -234,6 +236,7 @@ class AgentWebSocketDataSource implements AgentGateway {
             machineName: _snapshot.machineName,
             capabilities: _snapshot.capabilities,
             latestMetrics: _snapshot.latestMetrics,
+            systemInfo: _snapshot.systemInfo,
             metricsFailure: MetricsCollectionFailureModel.fromJson(
               payload,
               DateTime.now(),
@@ -258,6 +261,7 @@ class AgentWebSocketDataSource implements AgentGateway {
             capabilities: _snapshot.capabilities,
             latestMetrics: _snapshot.latestMetrics,
             metricsFailure: _snapshot.metricsFailure,
+            systemInfo: _snapshot.systemInfo,
             latestMediaState: media.copyWith(
               artworkMimeType: artwork?.mimeType,
               artworkData: artwork?.bytes,
@@ -291,6 +295,7 @@ class AgentWebSocketDataSource implements AgentGateway {
                 capabilities: _snapshot.capabilities,
                 latestMetrics: _snapshot.latestMetrics,
                 metricsFailure: _snapshot.metricsFailure,
+                systemInfo: _snapshot.systemInfo,
                 latestMediaState: current!.copyWith(
                   artworkMimeType: mimeType is String ? mimeType : null,
                   artworkData: bytes,
@@ -300,6 +305,30 @@ class AgentWebSocketDataSource implements AgentGateway {
           }
         } on FormatException {
           // Ignore malformed optional artwork while keeping telemetry flowing.
+        }
+        break;
+      case 'system_info_update':
+        final payload = _mapPayload(message['payload']);
+        if (payload == null) break;
+        try {
+          final info = MachineSystemInfoModel.fromJson(
+            payload,
+            envelopeStatus: message['status'],
+          );
+          _publish(
+            AgentConnectionSnapshot(
+              status: _snapshot.status,
+              statusMessage: _snapshot.statusMessage,
+              machineName: _snapshot.machineName,
+              capabilities: _snapshot.capabilities,
+              latestMetrics: _snapshot.latestMetrics,
+              metricsFailure: _snapshot.metricsFailure,
+              latestMediaState: _snapshot.latestMediaState,
+              systemInfo: info,
+            ),
+          );
+        } on FormatException {
+          // Ignore malformed optional system details; live metrics remain usable.
         }
         break;
       case 'command_error':
@@ -448,6 +477,7 @@ class AgentWebSocketDataSource implements AgentGateway {
         machineName: _snapshot.machineName,
         capabilities: _snapshot.capabilities,
         latestMetrics: _snapshot.latestMetrics,
+        systemInfo: _snapshot.systemInfo,
         metricsFailure: MetricsCollectionFailure(
           capturedAt: DateTime.now(),
           failures: [
