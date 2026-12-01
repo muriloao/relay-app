@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
   Activity,
+  Bomb,
   ArrowDown,
   ArrowUp,
   Check,
@@ -9,6 +10,8 @@ import {
   ChevronRight,
   Cpu,
   FlaskConical,
+  Gamepad2,
+  LayoutGrid,
   Headphones,
   Link2,
   LockKeyhole,
@@ -49,6 +52,27 @@ import {
   type PowerAction,
 } from "@/lib/remote-simulation";
 import album from "@/assets/coast-album.png.asset.json";
+import { GamesPanel } from "@/components/games-panel";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  advanceRound,
+  advanceBombClock,
+  changeGameMode,
+  gameModeLabels,
+  menuTelemetry,
+  plantBomb,
+  waitingSession,
+  type GameMode,
+  type GameSession,
+} from "@/lib/game-simulation";
+import { StreamDeck } from "@/components/stream-deck";
+import { createInitialDeck, type DeckShortcut } from "@/lib/deck-simulation";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -57,12 +81,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Seu computador, ao alcance da mão. Painel de energia, métricas e mídia na rede local.",
+          "Seu computador, ao alcance da mão. Protótipo de energia, métricas, mídia, atalhos personalizados e telemetria simulada de CS2.",
       },
       { property: "og:title", content: "Relay — Controle do seu desktop" },
       {
         property: "og:description",
-        content: "Painel de energia, métricas e mídia para seu computador na rede local.",
+        content:
+          "Relay: protótipo de controle do computador com energia, mídia, Stream Deck personalizável e painel de CS2.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -122,6 +147,36 @@ function Index() {
   const [selectedId, setSelectedId] = useState("studio");
   const machine = machines.find((m) => m.id === selectedId) ?? initialMachines[0];
   const [page, setPage] = useState(0);
+  const [decks, setDecks] = useState<Record<string, DeckShortcut[]>>(() =>
+    Object.fromEntries(initialMachines.map((item) => [item.id, createInitialDeck()])),
+  );
+  const [gameSessions, setGameSessions] = useState<Record<string, GameSession>>({});
+  const [gameNow, setGameNow] = useState(0);
+  const gameSession = gameSessions[selectedId] ?? waitingSession();
+  function updateGameSession(update: (session: GameSession) => GameSession) {
+    setGameSessions((current) => ({
+      ...current,
+      [selectedId]: update(current[selectedId] ?? waitingSession()),
+    }));
+    setGameNow(Date.now());
+  }
+  useEffect(() => {
+    setGameNow(Date.now());
+    const timer = setInterval(() => {
+      const now = Date.now();
+      setGameNow(now);
+      setGameSessions((current) => {
+        let changed = false;
+        const entries = Object.entries(current).map(([id, session]) => {
+          const next = advanceBombClock(session, now);
+          if (next !== session) changed = true;
+          return [id, next] as const;
+        });
+        return changed ? Object.fromEntries(entries) : current;
+      });
+    }, 250);
+    return () => clearInterval(timer);
+  }, []);
   const [drawer, setDrawer] = useState(false);
   const [modal, setModal] = useState<"pair" | "settings" | null>(null);
   const [confirmation, setConfirmation] = useState<PowerAction | null>(null);
@@ -220,7 +275,7 @@ function Index() {
   const ram = online ? 42 + (tick % 2) : 0;
 
   return (
-    <div className="app">
+    <div className="app" data-view={page === 2 ? "deck" : page === 3 ? "games" : "control"}>
       <header className="topbar">
         <div className="brand">
           <Link2 className="brand-icon" />
@@ -285,6 +340,14 @@ function Index() {
             <Headphones />
             Mídia<span className="tab-number">02</span>
           </Button>
+          <Button variant="nav" data-active={page === 2} onClick={() => setPage(2)}>
+            <LayoutGrid />
+            Stream Deck<span className="tab-number">03</span>
+          </Button>
+          <Button variant="nav" data-active={page === 3} onClick={() => setPage(3)}>
+            <Gamepad2 />
+            Jogos<span className="tab-number">04</span>
+          </Button>
         </nav>
         <div
           className="page-surface"
@@ -292,14 +355,19 @@ function Index() {
             touchStart.current = e.touches[0]?.clientX ?? null;
           }}
           onTouchEnd={(e) => {
-            if ((e.target as HTMLElement).closest('[role="slider"]')) return;
+            if ((e.target as HTMLElement).closest('[role="slider"], button, input')) {
+              touchStart.current = null;
+              return;
+            }
             const end = e.changedTouches[0]?.clientX;
             if (
               touchStart.current !== null &&
               end !== undefined &&
               Math.abs(end - touchStart.current) > 55
-            )
-              setPage(end < touchStart.current ? 1 : 0);
+            ) {
+              const direction = end < touchStart.current ? 1 : -1;
+              setPage((current) => Math.max(0, Math.min(3, current + direction)));
+            }
             touchStart.current = null;
           }}
         >
@@ -430,7 +498,7 @@ function Index() {
                 Desligar e reiniciar exigem confirmação.
               </div>
             </>
-          ) : (
+          ) : page === 1 ? (
             <>
               <div className={`media-layout ${online ? "" : "offline-metrics"}`}>
                 <img
@@ -537,6 +605,19 @@ function Index() {
                 <span>Mídia da máquina ativa</span>
               </div>
             </>
+          ) : page === 2 ? (
+            <StreamDeck
+              key={selectedId}
+              shortcuts={decks[selectedId] ?? []}
+              onChange={(shortcuts) =>
+                setDecks((current) => ({ ...current, [selectedId]: shortcuts }))
+              }
+              online={online}
+              machineName={machine.name}
+              notify={setMessage}
+            />
+          ) : (
+            <GamesPanel session={gameSession} machineName={machine.name} now={gameNow} />
           )}
           <div className="connection-strip">
             <span>
@@ -558,20 +639,28 @@ function Index() {
               variant="ghost"
               size="icon"
               className="page-arrow"
-              title="Visão geral"
+              title="Tela anterior"
               aria-label="Tela anterior"
               disabled={page === 0}
-              onClick={() => setPage(0)}
+              onClick={() => setPage((current) => Math.max(0, current - 1))}
             >
               <ChevronLeft />
             </Button>
-            {[0, 1].map((p) => (
+            {[0, 1, 2, 3].map((p) => (
               <Button
                 key={p}
                 variant="ghost"
                 className="page-dot"
                 data-active={page === p}
-                aria-label={p === 0 ? "Ir para visão geral" : "Ir para mídia"}
+                aria-label={
+                  p === 0
+                    ? "Ir para visão geral"
+                    : p === 1
+                      ? "Ir para mídia"
+                      : p === 2
+                        ? "Ir para Stream Deck"
+                        : "Ir para jogos"
+                }
                 onClick={() => setPage(p)}
               />
             ))}
@@ -579,10 +668,10 @@ function Index() {
               variant="ghost"
               size="icon"
               className="page-arrow"
-              title="Mídia"
+              title="Próxima tela"
               aria-label="Próxima tela"
-              disabled={page === 1}
-              onClick={() => setPage(1)}
+              disabled={page === 3}
+              onClick={() => setPage((current) => Math.min(3, current + 1))}
             >
               <ChevronRight />
             </Button>
@@ -593,25 +682,93 @@ function Index() {
             <Link2 size={13} />
             Feito para estar por perto.<span className="text-muted-foreground">·</span>LAN only
           </span>
-          <div className="simulator">
-            <span className="sim-label">
-              <FlaskConical size={12} />
-              Simulação
-            </span>
-            <div className="sim-segments">
-              {(["online", "offline", "starting"] as const).map((status) => (
+          {page === 3 ? (
+            <div className="game-demo-controls">
+              <span className="sim-label">
+                <FlaskConical size={12} />
+                Demonstração
+              </span>
+              <Select
+                value={gameSession.mode}
+                onValueChange={(value) =>
+                  updateGameSession((session) =>
+                    changeGameMode(session, value as GameMode, Date.now()),
+                  )
+                }
+              >
+                <SelectTrigger aria-label="Estado da demonstração CS2">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(gameModeLabels) as GameMode[]).map((mode) => (
+                    <SelectItem key={mode} value={mode}>
+                      {gameModeLabels[mode]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {gameSession.mode === "waiting" && (
                 <Button
-                  variant="ghost"
-                  className="sim-button"
-                  key={status}
-                  data-active={machine.status === status}
-                  onClick={() => updateStatus(status)}
+                  variant="outline"
+                  size="sm"
+                  onClick={() => updateGameSession(() => menuTelemetry(Date.now()))}
                 >
-                  {statusLabels[status]}
+                  Dados do menu
                 </Button>
-              ))}
+              )}
+              {gameSession.mode === "live" && (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={gameSession.bomb !== undefined}
+                    onClick={() => updateGameSession((session) => plantBomb(session, Date.now()))}
+                  >
+                    <Bomb size={13} />
+                    Plantar bomba
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      updateGameSession((session) => advanceRound(session, "CT", Date.now()))
+                    }
+                  >
+                    Round CT
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      updateGameSession((session) => advanceRound(session, "TR", Date.now()))
+                    }
+                  >
+                    Round TR
+                  </Button>
+                </>
+              )}
             </div>
-          </div>
+          ) : (
+            <div className="simulator">
+              <span className="sim-label">
+                <FlaskConical size={12} />
+                Simulação
+              </span>
+              <div className="sim-segments">
+                {(["online", "offline", "starting"] as const).map((status) => (
+                  <Button
+                    variant="ghost"
+                    className="sim-button"
+                    key={status}
+                    data-active={machine.status === status}
+                    onClick={() => updateStatus(status)}
+                  >
+                    {statusLabels[status]}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
         </footer>
       </main>
       <Sheet open={drawer} onOpenChange={setDrawer}>

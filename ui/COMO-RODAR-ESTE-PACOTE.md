@@ -1,46 +1,68 @@
-# Relay — código-fonte completo
+# Como rodar este pacote fora da Lovable
 
-Pacote gerado em 2026-11-25 a partir do projeto no Lovable.
+Este é o código-fonte completo do **Relay**, um protótipo de controle remoto em modo paisagem
+(desempenho, energia, mídia, Stream Deck e telemetria simulada de CS2).
 
-## O que tem aqui
+## O que está incluído
 
-- `src/` — todo o app (React + TanStack Start + Tailwind v4), incluindo os testes em `src/test/`
+- `src/` — todo o código da aplicação (rotas, componentes, simulações e testes)
 - `public/` — favicon e robots.txt
-- `package.json`, `bun.lock`, `tsconfig.json`, `vite.config.ts`, `vitest.config.ts`, `eslint.config.js`, `.prettierrc` — configuração
-- `AGENTS.md` — regras do projeto
-- `src/assets/coast-album.png` — a imagem do álbum de mídia em PNG real
+- Arquivos de configuração: `package.json`, `bun.lock`, `tsconfig.json`, `vite.config.ts`,
+  `vitest.config.ts`, `eslint.config.js`, `.prettierrc`, `components.json`
+- `AGENTS.md` — regras de arquitetura do projeto
+- `roadmap.md` — histórico de entregas
 
-## Rodar localmente
+## Como rodar localmente
 
-Precisa do Node.js 20+ (ou Bun).
+Você precisa do Node.js 20+ (ou do Bun).
 
 ```sh
-npm install     # ou: bun install
-npm run dev     # abre em http://localhost:8080
-npm run test    # roda os testes
-npm run build   # build de produção
+npm install
+npm run dev
+```
+
+Ou, com Bun:
+
+```sh
+bun install
+bun run dev
+```
+
+A aplicação sobe em `http://localhost:8080`.
+
+Outros comandos úteis:
+
+```sh
+npm run build     # gera a versão de produção em dist/
+npm test          # roda os testes (vitest)
+npm run lint      # verifica o código
+npm run format    # formata com prettier
 ```
 
 ## Sobre a imagem do álbum
 
-O app importa `src/assets/coast-album.png.asset.json`, um ponteiro que o Lovable
-resolve para a imagem hospedada na plataforma. Fora do Lovable esse caminho
-(`/__l5e/...`) não existe, então a imagem não aparece.
+O arquivo `src/assets/coast-album.png.asset.json` é um **ponteiro interno da Lovable**: a URL
+`/__l5e/assets-v1/...` só funciona dentro do editor. Por isso este pacote traz também o arquivo
+real `src/assets/coast-album.png`.
 
-Para usar o PNG real que está no pacote, troque a linha 51 de
-`src/routes/index.tsx`:
+Para usar a imagem fora da Lovable, troque a importação em `src/components/stream-deck.tsx`
+ou `src/routes/index.tsx` (onde a capa é usada) de:
 
 ```ts
-// de:
-import album from "@/assets/coast-album.png.asset.json";
-// para:
-import album from "@/assets/coast-album.png";
+import albumCover from "@/assets/coast-album.png.asset.json";
+// ...
+const coverUrl = albumCover.url;
 ```
 
-E use `album` direto no `src` da tag de imagem, sem `album.url`.
+para:
 
-## Banco de dados
+```ts
+import coverUrl from "@/assets/coast-album.png";
+```
 
-Este app não usa banco de dados: todo o estado (máquinas, energia, métricas,
-pareamento) é simulado em memória, em `src/lib/remote-simulation.ts`. Não há
-dados para exportar.
+O resto do código não muda.
+
+## Banco de dados e integrações
+
+O protótipo **não usa banco de dados nem chamadas externas**: todo o estado das máquinas,
+atalhos e partidas de CS2 vive em memória no navegador. Nenhuma chave de API é necessária.

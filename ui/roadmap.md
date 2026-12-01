@@ -3,3 +3,10 @@
 - [x] Criar painel escuro em paisagem com métricas e energia.
 - [x] Criar mídia, navegação horizontal, máquinas e pareamento simulado.
 - [x] Verificar confirmações, transições e experiência em desktop e celular.
+- [x] Adicionar aba Stream Deck com criação, edição, exclusão e acionamento simulado de atalhos por máquina.
+- [x] Verificar atalhos personalizados e navegação entre as três abas em desktop e celular.
+- [x] Centralizar comandos do Stream Deck e verificar uso em celular na paisagem.
+- [x] Adicionar Jogos com telemetria simulada de CS2, quatro estados e dados opcionais.
+- [x] Verificar placar, histórico observado, navegação e leitura em celular na paisagem.
+- [x] Adicionar timer simulado da bomba, alertas azuis em 10 segundos e vermelhos em 5 segundos, com explosão animada ao zerar.
+- [x] Verificar contagem, interrupções e animação em celular na paisagem.
